@@ -237,6 +237,22 @@ async def ble_sender():
 
 
 # ============================================================
+# PING
+# ============================================================
+
+PING_INTERVAL_SECONDS = 5.0
+PING_MESSAGE = b"PING"
+
+
+async def ping_sender():
+    """Periodically enqueue a PING message to be sent to the micro:bit."""
+
+    while True:
+        await asyncio.sleep(PING_INTERVAL_SECONDS)
+        udp_to_uart_queue.put_nowait(PING_MESSAGE)
+
+
+# ============================================================
 # BLE RECEIVE CALLBACK
 # ============================================================
 
@@ -667,6 +683,7 @@ async def main():
         asyncio.create_task(ble_sender(), name="udp-to-ble"),
         asyncio.create_task(udp_sender(), name="ble-to-udp"),
         asyncio.create_task(ble_connection_loop(), name="ble-connection"),
+        asyncio.create_task(ping_sender(), name="ping-sender"),
     ]
 
     def _handle_signal(sig: signal.Signals):
