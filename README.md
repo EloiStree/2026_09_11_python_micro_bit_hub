@@ -16,3 +16,16 @@ Note that this code work with :
 That should work with `HC-10` , `ESP32-S3` , `ESP32-C6`   
 
   
+
+
+
+```
+KS4036 INFO
+https://github.com/EloiStree/HelloTwoWheelsCarKS4036
+
+UDP TO UART
+https://github.com/EloiStree/2026_09_11_python_micro_bit_hub
+
+UART TO KS4036
+https://github.com/EloiStree/2026_09_12_makecode_hello_uart_bluetooth_ks_4036
+```
