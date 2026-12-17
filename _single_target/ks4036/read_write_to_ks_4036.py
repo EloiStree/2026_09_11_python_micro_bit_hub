@@ -11,9 +11,12 @@ from bleak import BleakClient, BleakScanner
 # ============================================================
 # CONFIGURATION
 # ============================================================
-USE_DEBUG_PRINT_TRAFFIC=False
+USE_DEBUG_PRINT_TRAFFIC = False
+USE_DEBUG_PRINT = False
+USE_DEBUG_PRINT = True
+    
 # micro:bit BLE address
-MICRO_BIT_ADDRESS = "DF:C4:94:6F:5D:2B"
+MICRO_BIT_ADDRESS = "C8:B0:9F:8B:37:E5"
 
 # UDP server
 UDP_LISTENER_MASK = "0.0.0.0"
@@ -70,8 +73,6 @@ BLEAK_CLIENT_KWARGS = {
 # DEBUG
 # ============================================================
 
-USE_DEBUG_PRINT = True
-USE_DEBUG_PRINT = False
 
 
 def debug(*args):
@@ -163,7 +164,9 @@ async def ble_sender():
         # line. Bytes that aren't valid UTF-8 are dropped rather than
         # raising, so a stray binary packet can't crash the sender.
         text = data.decode("utf-8", errors="ignore")
-        text = text + "\n"
+        ## if text does not finish with a newline, add one
+        if not text.endswith("\n"):
+            text = text + "\n"
         data = text.encode("utf-8")
 
         try:
@@ -330,9 +333,50 @@ async def udp_sender():
 # FIND MICRO:BIT
 # ============================================================
 
+async def find_connected_microbit_linux():
+    from bleak.backends.device import BLEDevice
+    from dbus_fast import BusType, Message, MessageType
+    from dbus_fast.aio import MessageBus
+
+    bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
+    try:
+        reply = await bus.call(Message(
+            destination="org.bluez",
+            path="/",
+            interface="org.freedesktop.DBus.ObjectManager",
+            member="GetManagedObjects",
+        ))
+        if reply.message_type == MessageType.ERROR:
+            raise RuntimeError(f"BlueZ lookup failed: {reply.body}")
+
+        for path, interfaces in reply.body[0].items():
+            properties = interfaces.get("org.bluez.Device1")
+            if not properties:
+                continue
+            properties = {name: value.value for name, value in properties.items()}
+            if (properties.get("Connected")
+                    and properties.get("Address", "").lower() == MICRO_BIT_ADDRESS.lower()):
+                return BLEDevice(
+                    properties["Address"],
+                    properties.get("Name"),
+                    {"path": path, "props": properties},
+                )
+    finally:
+        bus.disconnect()
+
+
 async def find_microbit():
 
     print(f"Searching for micro:bit {MICRO_BIT_ADDRESS} ...")
+
+    if sys.platform.startswith("linux"):
+        try:
+            device = await find_connected_microbit_linux()
+            if device is not None:
+                print("Found already-connected micro:bit in BlueZ.")
+                return device
+        except Exception as exc:
+            print("BlueZ connected-device lookup failed:", repr(exc))
 
     try:
         return await BleakScanner.find_device_by_address(
